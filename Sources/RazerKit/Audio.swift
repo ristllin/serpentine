@@ -44,6 +44,10 @@ public enum AudioSystem {
     public static func volume(_ id: AudioDeviceID, input: Bool) -> Float? {
         value(id, kAudioDevicePropertyVolumeScalar, scope(input), channel(id, input), Float(0))
     }
+    /// The same control in decibels. It doesn't follow the slider in a straight line.
+    public static func decibels(_ id: AudioDeviceID, input: Bool) -> Float? {
+        value(id, kAudioDevicePropertyVolumeDecibels, scope(input), channel(id, input), Float(0))
+    }
     @discardableResult
     public static func setVolume(_ id: AudioDeviceID, input: Bool, _ v: Float) -> Bool {
         let v = min(max(v, 0), 1)
@@ -74,6 +78,12 @@ public enum AudioSystem {
     }
     public static func monitorVolume(_ id: AudioDeviceID) -> Float? {
         monitorSliders(id).first.flatMap { value(id, $0.0, monitor, $0.1, Float(0)) }
+    }
+    public static func monitorDecibels(_ id: AudioDeviceID) -> Float? {
+        monitorSliders(id).first.flatMap { slider in
+            let selector = slider.0 == kAudioDevicePropertyVolumeScalar ? kAudioDevicePropertyVolumeDecibels : kAudioDevicePropertyPlayThruVolumeDecibels
+            return value(id, selector, monitor, slider.1, Float(0))
+        }
     }
     @discardableResult
     public static func setMonitorVolume(_ id: AudioDeviceID, _ v: Float) -> Bool {

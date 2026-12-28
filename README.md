@@ -53,6 +53,7 @@ macOS asks for microphone access only if you start the level meter. Nothing is r
 | Device | Status |
 | --- | --- |
 | Basilisk V3 Pro, by cable | Tested on a real device (firmware 1.01) |
+| Basilisk V3 Pro, by wireless receiver | Reading settings is tested on a real device; changing them is not |
 | BlackWidow V3 | Tested on a real device (firmware 1.02) |
 | Seiren V2 Pro | Tested on a real device (firmware 10.16) |
 | Other mice and keyboards in the [device table](Sources/RazerKit/CatalogData.swift) | Not tested. Serpentine offers what the device reports and what is known for its model |
@@ -64,7 +65,8 @@ Many older models get brightness control only, because they use lighting command
 
 ### Limits
 
-- Settings need a USB connection: a cable, or Razer's wireless receiver, which is not tested. Serpentine can't change them over Bluetooth.
+- Settings need a USB connection: a cable, or Razer's wireless receiver. Serpentine can't change them over Bluetooth.
+- A wireless mouse or keyboard can't answer while it's asleep. Serpentine waits, then reads its settings and sends your changes once it wakes. Of the devices with a receiver, only the Basilisk V3 Pro has been tried.
 - Remapping keyboard keys is limited to the BlackWidow V3 with a US layout. On mice other than the Basilisk V3 Pro, only the standard buttons can be remapped, because the factory jobs of the others aren't known.
 - The Seiren V2 Pro's light can't be changed. No command for it is known.
 - Macros, polling rates above 1000 Hz, and lighting on headsets, laptops and most mouse mats aren't supported.

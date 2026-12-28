@@ -37,6 +37,9 @@ public struct Product: Hashable, Sendable {
     public var hasGameMode = false
 
     public var fullName: String { "Razer \(name)" }
+    /// Runs on a battery or through a wireless receiver, so it can be asleep or
+    /// out of reach while its USB side is connected.
+    public var canBeAway: Bool { variant == "Receiver" || batteryTransaction != nil }
     public var isSeirenV2: Bool { pid == 0x0542 || pid == 0x0543 }
     public var isMicrophone: Bool { family == "Microphone" }
     /// What the device itself says about each light, once it has been asked.

@@ -64,17 +64,16 @@ struct LightingSection: View {
             }
             if kind == .wave { Toggle("Reverse direction", isOn: $reversed) }
             if kind == .wave || kind == .spectrum {
-                Slider(value: Binding(
-                    get: { Double(Self.rates.indices.min { abs(Self.rates[$0] - rate) < abs(Self.rates[$1] - rate) }!) },
-                    set: { rate = Self.rates[Int($0)] }), in: 0...Double(Self.rates.count - 1), step: 1) { Text("Speed") }
-                    minimumValueLabel: { Text("Slow").font(.caption) } maximumValueLabel: { Text("Fast").font(.caption) }
+                let step = Self.rates.indices.min { abs(Self.rates[$0] - rate) < abs(Self.rates[$1] - rate) }!
+                ValueSlider(title: "Speed", value: Binding(get: { Double(step) }, set: { rate = Self.rates[Int($0)] }),
+                            range: 0...Double(Self.rates.count - 1), step: 1, text: "\(step + 1) of \(Self.rates.count)", ends: ("Slow", "Fast"))
             }
-            if kind == .reactive || kind == .starlight {
-                Slider(value: $speed, in: 1...(kind == .reactive ? 4 : 3), step: 1) { Text("Duration") }
-            }
-            Slider(value: Binding(
-                get: { Double(zones.compactMap { device.state.brightness[$0.led] }.max() ?? 100) },
-                set: { model.setBrightness(Int($0), zones: zones, on: device) }), in: 0...100) { Text("Brightness") }
+            if kind == .reactive { ValueSlider(title: "Duration", value: $speed, range: 1...4, step: 1, text: ValueText.reactive(speed)) }
+            if kind == .starlight { ValueSlider(title: "Duration", value: $speed, range: 1...3, step: 1, text: "\(Int(min(speed, 3))) of 3") }
+            // Some older models never say how bright they are.
+            let brightness = zones.compactMap { device.state.brightness[$0.led] ?? model.lighting(device).brightness["\($0.led.rawValue)"] }.max()
+            ValueSlider(title: "Brightness", value: Binding(get: { Double(brightness ?? 100) }, set: { model.setBrightness(Int($0.rounded()), zones: zones, on: device) }),
+                        range: 0...100, text: brightness.map { "\($0)%" } ?? "–")
         }
         .onAppear(perform: load)
         .onChange(of: led) { load() }

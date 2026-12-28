@@ -89,6 +89,48 @@ import Testing
         #expect(app.settings.profiles[0].devices["demo-00AA"] == saved["demo-00AA"])
     }
 
+    func receiver() throws -> (DeviceModel, SimulatedTransport) {
+        DeviceModel.checkInterval = 0.05
+        let t = SimulatedTransport(pid: 0x00AB)
+        let usb = USBDevice(registryID: 9, pid: 0x00AB, name: "x", location: 9, hidInterfaces: [0])
+        return (DeviceModel(try RazerDevice(usb: usb, transport: t)), t)
+    }
+
+    @Test func aMouseAsleepWhenItConnectsIsSetUpOnceItWakes() async throws {
+        let (mouse, t) = try receiver()
+        t.asleep = true
+        var ready = 0
+        mouse.start { ready += 1 }
+        try await until { mouse.isAway && !mouse.isLoading }
+        #expect(ready == 0 && mouse.message == nil)
+        t.asleep = false
+        try await until { !mouse.isAway && mouse.state.dpi == 1600 && mouse.assignments != nil }
+        #expect(ready == 1 && !mouse.product.buttons.isEmpty && mouse.product.zones.contains { $0.led == .underglow })
+    }
+
+    @Test func changesMadeWhileAsleepAreSentOnWaking() async throws {
+        let (mouse, t) = try receiver()
+        mouse.start {}
+        try await until { mouse.state.dpi == 1600 && mouse.assignments != nil }
+        t.asleep = true
+        for dpi in [UInt16(800), 2400] {
+            mouse.state.dpi = dpi
+            mouse.change("dpi") { try $0.setDPI(dpi) }
+        }
+        try await until { mouse.isAway }
+        #expect(mouse.message == nil && mouse.state.dpi == 2400)
+        t.asleep = false
+        try await until { !mouse.isAway && mouse.device.readState().dpi == 2400 && mouse.state.dpi == 2400 }
+    }
+
+    @Test func soundIsShownInPercentAndDecibels() {
+        #expect(ValueText.sound(0.2878, decibels: 9.68) == "29% · +9.7 dB")
+        #expect(ValueText.sound(0.59, decibels: -17.41) == "59% · −17.4 dB")
+        #expect(ValueText.sound(0.5, decibels: -0.01) == "50% · 0.0 dB")
+        #expect(ValueText.sound(1, decibels: nil) == "100%")
+        #expect(ValueText.reactive(3) == "1.5 s")
+    }
+
     @Test func settingsFromAnOlderVersionStillOpen() throws {
         let old = #"{"lighting":{"00AA":{"brightness":{"4":40},"effects":{"4":{"spectrum":{}},"1":{"wave":{"reversed":true}}}}},"reapplyOnConnect":false}"#
         let s = try JSONDecoder().decode(AppSettings.self, from: Data(old.utf8))

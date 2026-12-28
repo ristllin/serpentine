@@ -270,6 +270,27 @@ import Testing
         #expect(!String(decoding: try p.file(), as: UTF8.self).contains("example"))
     }
 
+    /// Every model with a cable and a receiver, not only the one tested here.
+    @Test func everyReceiverCopesWithASleepingDevice() throws {
+        let receivers = Catalog.products.values.filter { $0.variant == "Receiver" && $0.hasSettings }
+        #expect(receivers.count > 30 && receivers.allSatisfy(\.canBeAway))
+        for p in receivers {
+            let t = SimulatedTransport(pid: p.pid)
+            let device = try RazerDevice(usb: USBDevice(registryID: 1, pid: p.pid, name: "x", location: 1, hidInterfaces: [0]), transport: t)
+            t.asleep = true
+            #expect(!device.answers(), "\(p.name)")
+            t.asleep = false
+            #expect(device.answers() && device.learned().readState() != DeviceState(), "\(p.name)")
+        }
+    }
+
+    @Test func aRefusalStillCountsAsAnAnswer() throws {
+        let t = SimulatedTransport(pid: 0x00AB)
+        let mouse = try RazerDevice(usb: USBDevice(registryID: 1, pid: 0x00AB, name: "x", location: 1, hidInterfaces: [0]), transport: t)
+        t.refuses = [0x00]
+        #expect(mouse.answers())
+    }
+
     @Test func cableAndReceiverShareAModel() {
         #expect(Catalog.product(0x00AA).model == Catalog.product(0x00AB).model)
         #expect(Set(Look.allCases.map(\.title)).count == Look.allCases.count)

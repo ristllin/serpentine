@@ -190,6 +190,7 @@ struct DeviceRow: View {
     }
     private var status: String {
         if device.device.isSimulated { return "Demo" }
+        if device.isAway { return device.product.canBeAway ? "Asleep or out of range" : "Not answering" }
         if let b = device.state.battery { return "\(b)%" + (device.state.charging == true ? ", charging" : "") }
         if let muted = device.state.micMuted { return muted ? "Muted" : "On" }
         return device.product.family

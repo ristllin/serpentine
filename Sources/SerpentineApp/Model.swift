@@ -57,6 +57,16 @@ final class DeviceModel: ObservableObject, Identifiable {
     private var watcher: AudioWatcher?
     private var soundUpdate: DispatchWorkItem?
     @Published var isLoading = true
+    /// The device is connected but doesn't answer, for example because the
+    /// mouse behind a wireless receiver is asleep.
+    @Published private(set) var isAway = false
+    private var isLearned = false
+    private var ready: @MainActor () -> Void = {}
+    /// Changes the device missed, in order, to send once it answers again.
+    private var missed: [(key: String, work: @Sendable (RazerDevice) throws -> Void)] = []
+    private var check: DispatchWorkItem?
+    /// How often to see whether a silent device is back.
+    static var checkInterval: TimeInterval = 2
     /// Colours of single keys while those are shown instead of an effect.
     @Published var keys: [[RGB]]?
     /// Buttons and keys that don't do their factory job; nil until they're read.
@@ -88,15 +98,45 @@ final class DeviceModel: ObservableObject, Identifiable {
 
     /// Asks the device what it can do, then reads its settings.
     func start(_ ready: @escaping @MainActor () -> Void) {
+        self.ready = ready
+        check?.cancel()
         queue.async {
+            guard self.current.answers() else { return self.reportAway() }
             let learned = self.current.learned()
+            // Falling asleep halfway would leave some of its abilities out.
+            guard learned.answers() else { return self.reportAway() }
             self.current = learned
             Task { @MainActor in
                 self.device = learned
-                ready()
+                self.isLearned = true
+                self.isAway = false
+                self.ready()
+                self.sendMissed()
                 self.refresh()
             }
         }
+    }
+
+    nonisolated private func reportAway() {
+        Task { @MainActor in
+            self.isAway = true
+            self.checkSoon()
+            guard self.isLoading else { return }
+            self.isLoading = false   // nothing else should wait for it
+            self.onLoad()
+        }
+    }
+    private func checkSoon() {
+        check?.cancel()
+        let item = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.refresh() } }
+        check = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.checkInterval, execute: item)
+    }
+    private func sendMissed() {
+        let changes = missed
+        missed = []
+        // A newer change to the same setting is already on its way.
+        for c in changes where pending[c.key] == nil { change(c.key, c.work) }
     }
 
     private func soundChanged() {
@@ -112,10 +152,20 @@ final class DeviceModel: ObservableObject, Identifiable {
     }
 
     func refresh() {
+        guard isLearned else {
+            if isAway { start(ready) }   // otherwise it's under way, and reads the settings itself
+            return
+        }
         let before = edits
         queue.async {
+            guard self.current.answers() else { return self.reportAway() }
             let state = self.current.readState()
-            Task { @MainActor in if self.edits == before { self.state = state } }
+            guard self.current.answers() else { return self.reportAway() }
+            Task { @MainActor in
+                self.isAway = false
+                self.sendMissed()   // counts as an edit, so it's all read again
+                if self.edits == before { self.state = state }
+            }
             let assignments = self.current.remappable.isEmpty ? nil : try? self.current.readAssignments()
             Task { @MainActor in
                 guard self.edits == before else { return self.refreshSoon() }
@@ -146,6 +196,14 @@ final class DeviceModel: ObservableObject, Identifiable {
             do { try work(self.current) } catch { problem = error }
             Task { @MainActor in
                 if self.pending[key]?.number == number { self.pending[key] = nil }
+                if problem as? RazerError == .noReply {
+                    // Keep the choice on screen and send it once the device is back.
+                    self.missed.removeAll { $0.key == key }
+                    self.missed.append((key, work))
+                    self.message = nil
+                    self.isAway = true
+                    return self.checkSoon()
+                }
                 self.message = problem?.localizedDescription
                 if problem != nil { self.refresh() }   // show what the device really has
             }
@@ -251,8 +309,8 @@ final class AppModel: ObservableObject {
             guard let device = open() else { return nil }
             let model = DeviceModel(device)
             model.onLoad = { [weak self] in if let app = self?.waitingApp { self?.frontApp(app) } }
-            model.start { [weak self] in
-                if self?.settings.reapplyOnConnect == true, !device.isSimulated { self?.reapply(model) }
+            model.start { [weak self, weak model] in
+                if let model, self?.settings.reapplyOnConnect == true, !device.isSimulated { self?.reapply(model) }
             }
             return model
         }
