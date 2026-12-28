@@ -53,7 +53,7 @@ macOS asks for microphone access only if you start the level meter. Nothing is r
 | Device | Status |
 | --- | --- |
 | Basilisk V3 Pro, by cable | Tested on a real device (firmware 1.01) |
-| Basilisk V3 Pro, by wireless receiver | Reading settings is tested on a real device; changing them is not |
+| Basilisk V3 Pro, by wireless receiver | Tested on a real device: reading, waking from sleep, and changing brightness, DPI, polling rate, sleep timer and lift-off |
 | BlackWidow V3 | Tested on a real device (firmware 1.02) |
 | Seiren V2 Pro | Tested on a real device (firmware 10.16) |
 | Other mice and keyboards in the [device table](Sources/RazerKit/CatalogData.swift) | Not tested. Serpentine offers what the device reports and what is known for its model |
