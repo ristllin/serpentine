@@ -66,6 +66,14 @@ public final class RazerDevice: @unchecked Sendable {
         return SeirenChannel(transport: transport, interface: interface)
     }
 
+    /// False if nothing comes back. A receiver stays connected while its mouse
+    /// or keyboard sleeps, so being listed by macOS doesn't mean it can answer.
+    public func answers() -> Bool {
+        guard product.interface != nil, product.hasSettings, !product.isSeirenV2 else { return true }
+        do { try send(Command.firmware, product.baseTransaction) } catch { return error as? RazerError != .noReply }
+        return true
+    }
+
     // MARK: Finding out what it can do
 
     /// Asks the device which lights, effects and buttons it has. For one that

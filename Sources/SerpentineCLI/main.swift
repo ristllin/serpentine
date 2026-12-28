@@ -40,7 +40,12 @@ func devices() -> [RazerDevice] {
 func find(_ text: String?) throws -> RazerDevice {
     guard let text, let pid = UInt16(text, radix: 16) else { throw Failure("Give a product ID such as 024E.") }
     guard let d = devices().first(where: { $0.usb.pid == pid }) else { throw Failure("No device \(text) is connected.") }
+    guard d.answers() else { throw Failure(silent(d)) }
     return d
+}
+func silent(_ d: RazerDevice) -> String {
+    d.product.canBeAway ? "The \(d.product.family.lowercased()) is asleep, switched off or out of range. Move it or press a button, then try again."
+        : RazerError.noReply.localizedDescription
 }
 func id(_ d: RazerDevice) -> String { String(format: "%04X", d.usb.pid) }
 func onOff(_ b: Bool) -> String { b ? "on" : "off" }
@@ -54,6 +59,7 @@ func name(_ e: Effect) -> String {
 
 func describe(_ d: RazerDevice) {
     print("\(id(d))  \(d.product.fullName)\(d.isSimulated ? "  (simulated)" : "")")
+    guard d.answers() else { return print("      \(silent(d))") }
     let s = d.readState()
     func line(_ label: String, _ value: String?) { if let value { print("      \(label): \(value)") } }
     line("Firmware", s.firmware)

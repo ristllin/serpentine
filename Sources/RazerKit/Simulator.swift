@@ -16,6 +16,8 @@ public final class SimulatedTransport: ReportTransport {
     public var busyReplies = 0
     public var corrupt = false
     public var unplugged = false
+    /// As a wireless receiver answers while its mouse sleeps.
+    public var asleep = false
     public var refuses: Set<UInt8> = []   // command classes answered with "unsupported"
     public var refusesLED: LED?
     /// How many microphone replies another program's request replaces.
@@ -106,6 +108,7 @@ public final class SimulatedTransport: ReportTransport {
     private func answer(_ request: RazerPacket) -> RazerPacket {
         var r = request
         r.status = RazerPacket.Status.success.rawValue
+        if asleep { r.status = RazerPacket.Status.timeout.rawValue; return r }
         let refusedLED = request.commandClass == 0x0F && refusesLED.map { $0.rawValue == request.arguments[1] } == true
         if refuses.contains(request.commandClass) || refusedLED { r.status = RazerPacket.Status.unsupported.rawValue; return r }
         let command = request.command & 0x7F, args = request.arguments

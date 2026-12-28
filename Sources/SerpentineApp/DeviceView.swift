@@ -39,6 +39,7 @@ struct DeviceView: View {
             }
             .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 20).padding(.bottom, 4)
             Form {
+                if device.isAway { Section { AwayNote(product: device.product) } }
                 if let message = device.message {
                     Section { Label(message, systemImage: "exclamationmark.circle").foregroundStyle(.red) }
                 }
@@ -81,6 +82,22 @@ struct DeviceView: View {
         case .off: .clear
         default: RGB.green.color
         }
+    }
+}
+
+/// Shown while a connected device doesn't answer.
+struct AwayNote: View {
+    let product: Product
+    var body: some View {
+        Label {
+            if product.canBeAway {
+                Text("Waiting for the \(product.family.lowercased())")
+                Text("It’s asleep, switched off, out of range or using another connection. Move it or press a button to wake it. Changes you make now are sent when it’s back.")
+            } else {
+                Text("Waiting for an answer")
+                Text("The device is connected but isn’t answering. Serpentine keeps trying. If this doesn’t go away, unplug it and plug it back in.")
+            }
+        } icon: { Image(systemName: product.canBeAway ? "moon.zzz" : "hourglass") }
     }
 }
 

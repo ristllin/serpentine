@@ -7,16 +7,11 @@ struct PerformanceSection: View {
     var body: some View {
         Section {
             if let dpi = device.state.dpi {
-                LabeledContent("Sensitivity") {
-                    HStack {
-                        Slider(value: Binding(get: { Double(dpi) }, set: { value in
-                            let next = UInt16((value / 50).rounded() * 50)
-                            device.state.dpi = next
-                            device.change("dpi", delay: 0.08) { try $0.setDPI(next) }
-                        }), in: 100...Double(device.product.maxDPI))
-                        Text("\(Int(dpi)) DPI").monospacedDigit().frame(width: 80, alignment: .trailing)
-                    }
-                }
+                ValueSlider(title: "Sensitivity", value: Binding(get: { Double(dpi) }, set: { value in
+                    let next = UInt16((value / 50).rounded() * 50)
+                    device.state.dpi = next
+                    device.change("dpi", delay: 0.08) { try $0.setDPI(next) }
+                }), range: 100...Double(device.product.maxDPI), text: "\(Int(dpi)) DPI")
             }
             if let stages = device.state.stages {
                 ForEach(stages.values.indices, id: \.self) { i in

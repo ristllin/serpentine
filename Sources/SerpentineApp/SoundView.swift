@@ -11,6 +11,10 @@ struct MicrophoneSection: View {
     @State private var headphones: Double?
     @State private var monitoring: Bool?
     @State private var monitorVolume: Double?
+    /// What macOS reports in decibels, and the slider position it belongs to.
+    @State private var decibels: [Part: (position: Double, value: Double)] = [:]
+    private enum Part { case level, headphones, monitor }
+    private static let textWidth: CGFloat = 120
 
     var body: some View {
         Section {
@@ -28,10 +32,10 @@ struct MicrophoneSection: View {
                 })).disabled(isDefault)
             }
             if let level = device.state.micVolume {
-                Slider(value: Binding(get: { Double(level) }, set: { v in
-                    device.state.micVolume = Int(v)
-                    device.change("volume", delay: 0.08) { try $0.setMic(.volume, UInt8(v)) }
-                }), in: 0...100) { Text("Level") }
+                ValueSlider(title: "Level", value: Binding(get: { Double(level) }, set: { v in
+                    device.state.micVolume = Int(v.rounded())
+                    device.change("volume", delay: 0.08) { try $0.setMic(.volume, UInt8(v.rounded())) }
+                }), range: 0...100, text: text(.level, Double(level) / 100), width: Self.textWidth)
             }
             if let muted = device.state.micMuted {
                 Toggle("Mute", isOn: Binding(get: { muted }, set: { model.setMuted($0, on: device) }))
@@ -46,10 +50,10 @@ struct MicrophoneSection: View {
                     })) { ForEach(rates, id: \.self) { Text("\(($0 / 1000).formatted()) kHz").tag($0) } }
                 }
                 if let volume = headphones {
-                    Slider(value: Binding(get: { volume }, set: { v in
+                    ValueSlider(title: "Headphone volume", value: Binding(get: { volume }, set: { v in
                         headphones = v
                         AudioSystem.setVolume(audio.id, input: false, Float(v))
-                    }), in: 0...1) { Text("Headphone volume") }
+                    }), range: 0...1, text: text(.headphones, volume), width: Self.textWidth)
                 }
                 if let on = monitoring {
                     Toggle(isOn: Binding(get: { on }, set: { next in
@@ -58,10 +62,10 @@ struct MicrophoneSection: View {
                     })) { Text("Hear yourself"); Text("Plays your voice through headphones plugged into the microphone.") }
                 }
                 if let volume = monitorVolume {
-                    Slider(value: Binding(get: { volume }, set: { v in
+                    ValueSlider(title: "Your voice in headphones", value: Binding(get: { volume }, set: { v in
                         monitorVolume = v
                         AudioSystem.setMonitorVolume(audio.id, Float(v))
-                    }), in: 0...1) { Text("Your voice in headphones") }.disabled(monitoring == false)
+                    }), range: 0...1, text: text(.monitor, volume), width: Self.textWidth).disabled(monitoring == false)
                 }
             } else if !device.device.isSimulated {
                 Text("macOS hasn’t set this microphone up for sound yet.").foregroundStyle(.secondary)
@@ -83,6 +87,12 @@ struct MicrophoneSection: View {
         }
     }
 
+    /// Leaves the decibels out while a slider is moving, until they're read again.
+    private func text(_ part: Part, _ position: Double) -> String {
+        let known = decibels[part].flatMap { abs($0.position - position) < 0.0101 ? $0.value : nil }
+        return ValueText.sound(position, decibels: known)
+    }
+
     private func load() {
         guard let audio = device.audio else { return }
         isDefault = AudioSystem.defaultInput == audio.id
@@ -91,5 +101,11 @@ struct MicrophoneSection: View {
         headphones = audio.outputChannels > 0 ? AudioSystem.volume(audio.id, input: false).map(Double.init) : nil
         monitoring = AudioSystem.monitoring(audio.id)
         monitorVolume = AudioSystem.monitorVolume(audio.id).map(Double.init)
+        func note(_ part: Part, _ position: Float?, _ value: Float?) {
+            decibels[part] = position.flatMap { p in value.map { (Double(p), Double($0)) } }
+        }
+        note(.level, AudioSystem.volume(audio.id, input: true), AudioSystem.decibels(audio.id, input: true))
+        note(.headphones, AudioSystem.volume(audio.id, input: false), AudioSystem.decibels(audio.id, input: false))
+        note(.monitor, AudioSystem.monitorVolume(audio.id), AudioSystem.monitorDecibels(audio.id))
     }
 }
